@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'widgets/stat_card.dart';
-import 'widgets/search_bar.dart';
-import 'widgets/home_header.dart';
+import 'screens/home_page.dart';
+import 'widgets/bottom_navbar.dart';
 
 void main() {
   runApp(const MyApp());
@@ -13,63 +12,53 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        backgroundColor: const Color(0xFF100E20),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+      home: MainScreen(),
+    );
+  }
+}
 
-            child: Column(
-              children: [
-                const HomeHeader(),
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
 
-                const SizedBox(height: 12),
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
 
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CitySearchBar(),
+class _MainScreenState extends State<MainScreen> {
+  int selectedIndex = 0;
 
-                      SizedBox(height: 12),
+  final List<Widget> pages = const [
+    HomePage(),
 
-                      Row(
-                        children: [
-                          Expanded(
-                            child: StatCard(
-                              count: '2307',
-                              label: 'Users in City',
-                              color: Color(0xFFFFDD78),
-                            ),
-                          ),
+    Center(
+      child: Text('Explore Page', style: TextStyle(color: Colors.white)),
+    ),
 
-                          SizedBox(width: 24),
+    Center(
+      child: Text('Saved Events Page', style: TextStyle(color: Colors.white)),
+    ),
 
-                          Expanded(
-                            child: StatCard(
-                              count: '642',
-                              label: 'Events in City',
-                              color: Color(0xFFC9AFFF),
-                            ),
-                          ),
-                        ],
-                      ),
+    Center(
+      child: Text('Profile Page', style: TextStyle(color: Colors.white)),
+    ),
+  ];
 
-                      SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF100E20),
+
+      body: IndexedStack(index: selectedIndex, children: pages),
+
+      bottomNavigationBar: BottomNavbar(
+        selectedIndex: selectedIndex,
+        onTabSelected: (int index) {
+          setState(() {
+            selectedIndex = index;
+          });
+        },
       ),
     );
   }
