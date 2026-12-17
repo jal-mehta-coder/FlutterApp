@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_page.dart';
-import 'widgets/bottom_navbar.dart';
 import 'screens/login_page.dart';
+import 'widgets/bottom_navbar.dart';
 
 void main() {
   runApp(const MyApp());
