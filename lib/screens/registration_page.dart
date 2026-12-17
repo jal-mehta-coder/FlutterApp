@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../widgets/custom_text_field.dart';
 import '../widgets/google_sign_in_button.dart';
+import '../services/auth_service.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
@@ -11,6 +15,8 @@ class RegistrationPage extends StatefulWidget {
 }
 
 class _RegistrationPageState extends State<RegistrationPage> {
+  final authService = AuthService();
+
   final formKey = GlobalKey<FormState>();
 
   final nameController = TextEditingController();
@@ -20,14 +26,129 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
   bool hidePassword = true;
   bool hideConfirmPassword = true;
+  bool isLoading = false;
+  bool awaitingGoogleAuth = false;
+  StreamSubscription<AuthState>? authSubscription;
 
   @override
+  void initState() {
+    super.initState();
+    authSubscription =
+        Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      if (awaitingGoogleAuth &&
+          data.event == AuthChangeEvent.signedIn &&
+          mounted) {
+        awaitingGoogleAuth = false;
+        Navigator.pop(context);
+      }
+    });
+  }
+
+  // Release controller resources
+  @override
   void dispose() {
+    authSubscription?.cancel();
     nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  // Registration function
+  Future<void> register() async {
+    if (isLoading) return;
+
+    // Validate all form fields
+    if (!formKey.currentState!.validate()) {
+      return;
+    }
+
+    // Start loading
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      // Send registration request to Supabase
+      final response = await authService.signUp(
+        name: nameController.text.trim(),
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      // Email confirmation required
+      if (response.session == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Check your email to confirm your account.'),
+          ),
+        );
+
+        Navigator.pop(context);
+      } else {
+        // Registration returned an active session
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Registration successful!')),
+        );
+
+        Navigator.pop(context);
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+
+      // Supabase authentication errors
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+
+      // Other unexpected errors
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Something went wrong. Try again.')),
+      );
+    } finally {
+      // Stop loading
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  // Google Sign-In
+  Future<void> googleSignIn() async {
+    if (isLoading) return;
+
+    try {
+      awaitingGoogleAuth = true;
+      final launched = await authService.signInWithGoogle();
+
+      if (!mounted) return;
+
+      if (!launched) {
+        awaitingGoogleAuth = false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open Google Sign-In.')),
+        );
+      }
+    } on AuthException catch (e) {
+      awaitingGoogleAuth = false;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      awaitingGoogleAuth = false;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not start Google Sign-In. Try again.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -84,6 +205,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
                 ),
+
                 child: Form(
                   key: formKey,
                   child: Column(
@@ -153,6 +275,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                         icon: Icons.lock_outline,
                         controller: passwordController,
                         obscureText: hidePassword,
+
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Please enter a password';
@@ -164,6 +287,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
                           return null;
                         },
+
                         suffixIcon: IconButton(
                           icon: Icon(
                             hidePassword
@@ -187,6 +311,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                         icon: Icons.lock_outline,
                         controller: confirmPasswordController,
                         obscureText: hideConfirmPassword,
+
                         validator: (value) {
                           if (value == null || value.isEmpty) {
                             return 'Please confirm your password';
@@ -198,6 +323,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
                           return null;
                         },
+
                         suffixIcon: IconButton(
                           icon: Icon(
                             hideConfirmPassword
@@ -219,17 +345,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
                         width: double.infinity,
                         height: 50,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (formKey.currentState!.validate()) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Validation successful!'),
-                                ),
-                              );
+                          onPressed: isLoading ? null : register,
 
-                              // Supabase registration later.
-                            }
-                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFC9AFFF),
                             foregroundColor: Colors.black,
@@ -237,10 +354,20 @@ class _RegistrationPageState extends State<RegistrationPage> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            'Create Account',
-                            style: TextStyle(fontSize: 16),
-                          ),
+
+                          child: isLoading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.black,
+                                  ),
+                                )
+                              : const Text(
+                                  'Create Account',
+                                  style: TextStyle(fontSize: 16),
+                                ),
                         ),
                       ),
 
@@ -264,27 +391,27 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       const SizedBox(height: 20),
 
                       // Google Sign-In
-                      GoogleSignInButton(
-                        onPressed: () {
-                          // Google authentication later.
-                        },
-                      ),
+                      GoogleSignInButton(onPressed: googleSignIn),
 
                       const SizedBox(height: 12),
 
                       // Navigate back to login
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Text('Already have an account?'),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(context);
-                            },
-                            child: const Text('Sign In'),
-                          ),
-                        ],
+                      Center(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text('Already have an account?'),
+                            TextButton(
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      Navigator.pop(context);
+                                    },
+                              child: const Text('Sign In'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

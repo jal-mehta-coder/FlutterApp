@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/auth_service.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/google_sign_in_button.dart';
 import 'registration_page.dart';
@@ -12,18 +14,87 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final authService = AuthService();
+
   final formKey = GlobalKey<FormState>();
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
   bool hidePassword = true;
+  bool isLoading = false;
 
   @override
   void dispose() {
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
+  }
+
+  // Email and password sign-in
+  Future<void> signIn() async {
+    if (isLoading) return;
+
+    // Validate all form fields
+    if (!formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await authService.signIn(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Something went wrong. Try again.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  // Google Sign-In
+  Future<void> googleSignIn() async {
+    if (isLoading) return;
+
+    try {
+      final launched = await authService.signInWithGoogle();
+
+      if (!mounted) return;
+
+      if (!launched) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open Google Sign-In.')),
+        );
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not start Google Sign-In. Try again.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -165,17 +236,7 @@ class _LoginPageState extends State<LoginPage> {
                         width: double.infinity,
                         height: 50,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (formKey.currentState!.validate()) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Validation successful!'),
-                                ),
-                              );
-
-                              // Supabase login later.
-                            }
-                          },
+                          onPressed: isLoading ? null : signIn,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFC9AFFF),
                             foregroundColor: Colors.black,
@@ -183,10 +244,19 @@ class _LoginPageState extends State<LoginPage> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            'Sign In',
-                            style: TextStyle(fontSize: 16),
-                          ),
+                          child: isLoading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.black,
+                                  ),
+                                )
+                              : const Text(
+                                  'Sign In',
+                                  style: TextStyle(fontSize: 16),
+                                ),
                         ),
                       ),
 
@@ -210,11 +280,7 @@ class _LoginPageState extends State<LoginPage> {
                       const SizedBox(height: 20),
 
                       // Google Sign-In
-                      GoogleSignInButton(
-                        onPressed: () {
-                          // Google authentication later.
-                        },
-                      ),
+                      GoogleSignInButton(onPressed: googleSignIn),
 
                       const SizedBox(height: 12),
 
@@ -226,15 +292,17 @@ class _LoginPageState extends State<LoginPage> {
                           children: [
                             const Text("Don't have an account?"),
                             TextButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const RegistrationPage(),
-                                  ),
-                                );
-                              },
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const RegistrationPage(),
+                                        ),
+                                      );
+                                    },
                               child: const Text('Sign Up'),
                             ),
                           ],
