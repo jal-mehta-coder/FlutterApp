@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../services/event_service.dart';
 import '../widgets/home_header.dart';
 import '../widgets/search_bar.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/event_categories.dart';
+import '../widgets/music_events.dart';
 import '../widgets/trending_events.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  final EventService? eventService;
+
+  const HomePage({super.key, this.eventService});
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +73,11 @@ class HomePage extends StatelessWidget {
 
             // Explore categories section
             const EventCategories(),
+
+            const SizedBox(height: 22),
+
+            // Music events section
+            MusicEvents(eventService: eventService),
 
             const SizedBox(height: 22),
 

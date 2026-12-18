@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_app/screens/category_events_page.dart';
 import 'package:my_app/widgets/event_categories.dart';
 
 void main() {
@@ -18,4 +19,20 @@ void main() {
       expect(find.text('Parties'), findsOneWidget);
     });
   }
+
+  testWidgets('tapping Music opens CategoryEventsPage', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: EventCategories(),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Music'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CategoryEventsPage), findsOneWidget);
+    expect(find.text('Music Events'), findsOneWidget);
+  });
 }
